@@ -1,4 +1,7 @@
-const events = [
+const SHEET_ID = "1blSWyRiY7Pc4A38Qp4vsmqG1B5-unrEE";
+const SHEET_GID = "0";
+const SHEET_QUERY_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?headers=1&gid=${SHEET_GID}`;
+const fallbackEvents = [
   { start: "2026-06-09", end: "2026-06-15", title: "기말고사" },
   { start: "2026-06-16", end: "2026-06-22", title: "보강기간" },
   { start: "2026-06-22", end: "2026-07-03", title: "재입학 신청기간" },
@@ -6,6 +9,7 @@ const events = [
   { start: "2026-06-23", end: "2026-08-31", title: "미등록 휴학기간" },
   { start: "2026-06-23", end: "2026-06-23", title: "하계방학" },
   { start: "2026-06-25", end: "2026-06-30", title: "성적공시 및 정정" },
+  { start: "2026-07-06", end: "2026-07-10", title: "교원 대상 AI 교육" },
   { start: "2026-07-13", end: "2026-08-31", title: "휴학연기 신청기간" },
   { start: "2026-07-13", end: "2026-07-17", title: "복학기간" },
   { start: "2026-07-29", end: "2026-07-31", title: "예비수강 신청기간" },
@@ -13,24 +17,13 @@ const events = [
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 const today = startOfDay(new Date());
-const enrichedEvents = events
-  .map((event) => {
-    const start = parseDate(event.start);
-    const end = parseDate(event.end);
-    return {
-      ...event,
-      startDate: start,
-      endDate: end,
-      days: diffDays(start, end) + 1,
-      status: getStatus(start, end),
-      progress: getProgress(start, end),
-    };
-  })
-  .sort((a, b) => a.startDate - b.startDate);
+let enrichedEvents = [];
+let sourceMessage = "스프레드시트 연결 중";
 
 const els = {
   todayDate: document.querySelector("#todayDate"),
   todayStatus: document.querySelector("#todayStatus"),
+  sourceStatus: document.querySelector("#sourceStatus"),
   statsGrid: document.querySelector("#statsGrid"),
   activeEvents: document.querySelector("#activeEvents"),
   upcomingList: document.querySelector("#upcomingList"),
@@ -41,9 +34,116 @@ const els = {
   statusFilter: document.querySelector("#statusFilter"),
 };
 
-renderDashboard();
+loadEvents();
 els.searchInput.addEventListener("input", renderTimeline);
 els.statusFilter.addEventListener("change", renderTimeline);
+
+async function loadEvents() {
+  setLoadingState();
+
+  try {
+    const sheetEvents = await fetchEventsFromSheet();
+    enrichedEvents = enrichEvents(sheetEvents);
+    sourceMessage = `스프레드시트에서 ${enrichedEvents.length}건을 불러왔습니다 · ${formatClock(new Date())}`;
+  } catch (error) {
+    console.error("Failed to load Google Sheet data:", error);
+    enrichedEvents = enrichEvents(fallbackEvents);
+    sourceMessage = "스프레드시트 연결 실패 · 내장 데이터로 표시 중";
+  }
+
+  renderDashboard();
+}
+
+function setLoadingState() {
+  els.todayDate.textContent = formatFullDate(today);
+  els.todayStatus.textContent = "최신 일정을 불러오는 중입니다";
+  els.sourceStatus.textContent = sourceMessage;
+  els.statsGrid.innerHTML = `<article class="stat-card"><span>데이터</span><strong>로딩 중</strong><small>Google Sheets 연결 중</small></article>`;
+  els.activeEvents.innerHTML = `<div class="empty-state">일정을 불러오는 중입니다.</div>`;
+  els.upcomingList.innerHTML = `<div class="empty-state">일정을 불러오는 중입니다.</div>`;
+  els.eventTimeline.innerHTML = `<div class="empty-state">일정을 불러오는 중입니다.</div>`;
+  els.calendarGrid.innerHTML = `<div class="empty-state">캘린더를 준비 중입니다.</div>`;
+}
+
+async function fetchEventsFromSheet() {
+  const payload = await loadSheetPayload();
+  if (payload.status === "error") {
+    throw new Error(payload.errors?.[0]?.detailed_message || "Google Sheets query failed");
+  }
+
+  const rows = payload.table?.rows || [];
+  const events = rows
+    .map((row) => {
+      const cells = row.c || [];
+      return {
+        start: getCellValue(cells[0]),
+        end: getCellValue(cells[1]),
+        title: getCellValue(cells[2]),
+      };
+    })
+    .filter((event) => event.start && event.end && event.title);
+
+  if (!events.length) {
+    throw new Error("No schedule rows found in Google Sheet");
+  }
+
+  return events;
+}
+
+function loadSheetPayload() {
+  return new Promise((resolve, reject) => {
+    const callbackName = `handleSheetResponse_${Date.now()}`;
+    const script = document.createElement("script");
+    const timeoutId = window.setTimeout(() => {
+      cleanup();
+      reject(new Error("Google Sheets request timed out"));
+    }, 10000);
+
+    window[callbackName] = (payload) => {
+      cleanup();
+      resolve(payload);
+    };
+
+    script.onerror = () => {
+      cleanup();
+      reject(new Error("Google Sheets script request failed"));
+    };
+
+    script.src = `${SHEET_QUERY_URL}&tqx=out:json;responseHandler:${callbackName}&cacheBust=${Date.now()}`;
+    document.body.appendChild(script);
+
+    function cleanup() {
+      window.clearTimeout(timeoutId);
+      delete window[callbackName];
+      script.remove();
+    }
+  });
+}
+
+function getCellValue(cell) {
+  return String(cell?.v ?? cell?.f ?? "").trim();
+}
+
+function enrichEvents(events) {
+  return events
+    .map((event) => {
+      const start = parseDate(event.start);
+      const end = parseDate(event.end);
+      if (!start || !end || !event.title.trim()) return null;
+
+      return {
+        ...event,
+        title: event.title.trim(),
+        startDate: start,
+        endDate: end,
+        days: diffDays(start, end) + 1,
+        status: getStatus(start, end),
+        progress: getProgress(start, end),
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.startDate - b.startDate);
+}
 
 function renderDashboard() {
   const active = enrichedEvents.filter((event) => event.status === "active");
@@ -51,6 +151,7 @@ function renderDashboard() {
   const nextEvent = upcoming[0];
 
   els.todayDate.textContent = formatFullDate(today);
+  els.sourceStatus.textContent = sourceMessage;
   els.todayStatus.textContent = active.length
     ? `${active.map((event) => event.title).join(", ")} 진행 중`
     : nextEvent
@@ -65,10 +166,20 @@ function renderDashboard() {
 }
 
 function renderStats(active, upcoming) {
-  const done = enrichedEvents.filter((event) => event.status === "done");
+  if (!enrichedEvents.length) {
+    els.statsGrid.innerHTML = `
+      <article class="stat-card">
+        <span>전체 일정</span>
+        <strong>0건</strong>
+        <small>스프레드시트에서 일정을 찾지 못했습니다</small>
+      </article>
+    `;
+    return;
+  }
+
   const longest = enrichedEvents.reduce((max, event) => (event.days > max.days ? event : max));
   const stats = [
-    ["전체 일정", `${enrichedEvents.length}건`, "스프레드시트 등록 기준"],
+    ["전체 일정", `${enrichedEvents.length}건`, sourceMessage],
     ["진행 중", `${active.length}건`, active.length ? "오늘 포함 일정" : "현재 진행 일정 없음"],
     ["예정 일정", `${upcoming.length}건`, upcoming[0] ? `${upcoming[0].title}부터 시작` : "예정 없음"],
     ["가장 긴 일정", `${longest.days}일`, longest.title],
@@ -78,9 +189,9 @@ function renderStats(active, upcoming) {
     .map(
       ([label, value, hint]) => `
         <article class="stat-card">
-          <span>${label}</span>
-          <strong>${value}</strong>
-          <small>${hint}</small>
+          <span>${escapeHtml(label)}</span>
+          <strong>${escapeHtml(value)}</strong>
+          <small>${escapeHtml(hint)}</small>
         </article>
       `,
     )
@@ -101,9 +212,9 @@ function renderActiveEvents(active) {
             <span class="pill active">${getStatusLabel(event.status)}</span>
             <span class="pill">${event.days}일 일정</span>
           </div>
-          <h3>${event.title}</h3>
+          <h3>${escapeHtml(event.title)}</h3>
           <p>${formatRange(event)} · ${getRemainingText(event)}</p>
-          <div class="progress-track" aria-label="${event.title} 진행률">
+          <div class="progress-track" aria-label="${escapeHtml(event.title)} 진행률">
             <div class="progress-bar" style="width: ${event.progress}%"></div>
           </div>
           <div class="progress-label">
@@ -134,7 +245,7 @@ function renderUpcoming(upcoming) {
             <small>${event.startDate.getMonth() + 1}월</small>
           </div>
           <div>
-            <h3>${event.title}</h3>
+            <h3>${escapeHtml(event.title)}</h3>
             <p>${formatRange(event)} · D-${diffDays(today, event.startDate)}</p>
           </div>
         </article>
@@ -163,7 +274,7 @@ function renderTimeline() {
         <article class="timeline-item">
           <div class="timeline-date">${formatRange(event)}</div>
           <div>
-            <h3>${event.title}</h3>
+            <h3>${escapeHtml(event.title)}</h3>
             <p>${event.days}일간 · ${getTimelineHint(event)}</p>
           </div>
           <span class="pill ${event.status}">${getStatusLabel(event.status)}</span>
@@ -174,6 +285,11 @@ function renderTimeline() {
 }
 
 function renderCalendar() {
+  if (!enrichedEvents.length) {
+    els.calendarGrid.innerHTML = `<div class="empty-state">표시할 일정이 없습니다.</div>`;
+    return;
+  }
+
   const months = getMonthsInRange(enrichedEvents);
   els.calendarGrid.innerHTML = months.map(renderMonth).join("");
 }
@@ -198,9 +314,9 @@ function renderMonth(monthDate) {
     if (isSameDate(date, today)) classNames.push("today");
 
     days.push(
-      `<span class="${classNames.join(" ")}" title="${matchingEvents
-        .map((event) => event.title)
-        .join(", ")}">${day}</span>`,
+      `<span class="${classNames.join(" ")}" title="${escapeHtml(
+        matchingEvents.map((event) => event.title).join(", "),
+      )}">${day}</span>`,
     );
   }
 
@@ -216,7 +332,18 @@ function renderMonth(monthDate) {
 }
 
 function parseDate(value) {
-  const [year, month, day] = value.split("-").map(Number);
+  const normalized = String(value).trim();
+  const dateMatch = normalized.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/);
+  const gvizDateMatch = normalized.match(/^Date\((\d{4}),(\d{1,2}),(\d{1,2})\)$/);
+
+  if (gvizDateMatch) {
+    const [, year, monthIndex, day] = gvizDateMatch.map(Number);
+    return new Date(year, monthIndex, day);
+  }
+
+  if (!dateMatch) return null;
+
+  const [, year, month, day] = dateMatch.map(Number);
   return new Date(year, month - 1, day);
 }
 
@@ -248,6 +375,13 @@ function formatFullDate(date) {
     month: "long",
     day: "numeric",
     weekday: "long",
+  }).format(date);
+}
+
+function formatClock(date) {
+  return new Intl.DateTimeFormat("ko-KR", {
+    hour: "2-digit",
+    minute: "2-digit",
   }).format(date);
 }
 
@@ -305,4 +439,16 @@ function isSameDate(a, b) {
     a.getMonth() === b.getMonth() &&
     a.getDate() === b.getDate()
   );
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => {
+    return {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    }[char];
+  });
 }
