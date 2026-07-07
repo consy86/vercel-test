@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>한국 주식 고가 순위 Top 50</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+        background: #f4f6fb;
+        color: #1d2433;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 32px;
+      }
+
+      main {
+        max-width: 1180px;
+        margin: 0 auto;
+      }
+
+      .hero {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 20px;
+        margin-bottom: 22px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(28px, 4vw, 42px);
+        letter-spacing: -0.04em;
+      }
+
+      .subtitle {
+        margin: 0;
+        color: #667085;
+      }
+
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        margin-bottom: 18px;
+      }
+
+      .tabs {
+        display: inline-flex;
+        gap: 6px;
+        border: 1px solid #e5e7ef;
+        border-radius: 14px;
+        background: #fff;
+        padding: 5px;
+      }
+
+      button {
+        border: 0;
+        border-radius: 12px;
+        background: #2447f9;
+        color: #fff;
+        cursor: pointer;
+        font-weight: 700;
+        padding: 13px 18px;
+        box-shadow: 0 10px 24px rgba(36, 71, 249, 0.2);
+      }
+
+      .tab-button {
+        background: transparent;
+        color: #667085;
+        box-shadow: none;
+      }
+
+      .tab-button.active {
+        background: #2447f9;
+        color: #fff;
+        box-shadow: 0 8px 18px rgba(36, 71, 249, 0.18);
+      }
+
+      button:disabled {
+        cursor: wait;
+        opacity: 0.7;
+      }
+
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 18px;
+      }
+
+      .card,
+      .chart-panel,
+      .table-wrap {
+        border: 1px solid #e5e7ef;
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: 0 12px 30px rgba(16, 24, 40, 0.06);
+      }
+
+      .card {
+        padding: 18px;
+      }
+
+      .card-label {
+        color: #667085;
+        font-size: 13px;
+        margin-bottom: 8px;
+      }
+
+      .card-value {
+        font-size: 24px;
+        font-weight: 800;
+      }
+
+      .status {
+        min-height: 24px;
+        margin: 0 0 12px;
+        color: #667085;
+      }
+
+      .error {
+        color: #b42318;
+      }
+
+      .table-wrap {
+        overflow: auto;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 900px;
+      }
+
+      th,
+      td {
+        border-bottom: 1px solid #edf0f6;
+        padding: 14px 16px;
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      th {
+        background: #f9fafc;
+        color: #667085;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      th:nth-child(2),
+      td:nth-child(2),
+      th:nth-child(3),
+      td:nth-child(3),
+      th:nth-child(4),
+      td:nth-child(4) {
+        text-align: left;
+      }
+
+      tbody tr:hover {
+        background: #f8faff;
+      }
+
+      tbody tr {
+        cursor: pointer;
+      }
+
+      tbody tr.selected {
+        background: #eef3ff;
+      }
+
+      .rank {
+        color: #2447f9;
+        font-weight: 800;
+      }
+
+      .name {
+        font-weight: 800;
+      }
+
+      .positive {
+        color: #d92d20;
+      }
+
+      .negative {
+        color: #1570ef;
+      }
+
+      .chart-panel {
+        display: none;
+        margin: 0 0 18px;
+        padding: 20px;
+      }
+
+      .chart-panel.visible {
+        display: block;
+      }
+
+      .chart-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 14px;
+      }
+
+      .chart-title {
+        margin: 0 0 6px;
+        font-size: 22px;
+        letter-spacing: -0.03em;
+      }
+
+      .chart-caption {
+        margin: 0;
+        color: #667085;
+      }
+
+      .chart-wrap {
+        width: 100%;
+        overflow-x: auto;
+      }
+
+      svg {
+        min-width: 760px;
+        width: 100%;
+        height: 300px;
+      }
+
+      .history-list {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 14px;
+      }
+
+      .history-item {
+        border: 1px solid #edf0f6;
+        border-radius: 12px;
+        padding: 10px;
+      }
+
+      .history-date {
+        color: #667085;
+        font-size: 12px;
+      }
+
+      .history-rate {
+        font-size: 18px;
+        font-weight: 800;
+      }
+
+      @media (max-width: 760px) {
+        body {
+          padding: 20px;
+        }
+
+        .hero {
+          align-items: stretch;
+          flex-direction: column;
+        }
+
+        .toolbar {
+          align-items: stretch;
+          flex-direction: column;
+        }
+
+        .tabs {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .cards {
+          grid-template-columns: 1fr;
+        }
+
+        .history-list {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="hero">
+        <div>
+          <h1 id="pageTitle">한국 주식 가격 Top 50</h1>
+          <p class="subtitle" id="pageSubtitle">금융위원회 주식시세정보 OpenAPI 기준 종가가 높은 순서입니다.</p>
+        </div>
+      </section>
+
+      <section class="toolbar" aria-label="정렬 기준">
+        <div class="tabs" role="tablist" aria-label="Top 50 기준">
+          <button class="tab-button active" type="button" role="tab" aria-selected="true" data-sort="price">
+            주식 가격 기준
+          </button>
+          <button class="tab-button" type="button" role="tab" aria-selected="false" data-sort="marketCap">
+            시가총액 기준
+          </button>
+        </div>
+        <button id="refreshButton" type="button">새로고침</button>
+      </section>
+
+      <section class="cards" aria-label="요약">
+        <article class="card">
+          <div class="card-label">기준일</div>
+          <div class="card-value" id="baseDate">-</div>
+        </article>
+        <article class="card">
+          <div class="card-label">표시 종목</div>
+          <div class="card-value" id="stockCount">-</div>
+        </article>
+        <article class="card">
+          <div class="card-label" id="topStockLabel">최고가 종목</div>
+          <div class="card-value" id="topStock">-</div>
+        </article>
+      </section>
+
+      <p class="status" id="status">데이터를 불러오는 중입니다.</p>
+
+      <section class="chart-panel" id="chartPanel" aria-live="polite">
+        <div class="chart-head">
+          <div>
+            <h2 class="chart-title" id="chartTitle">종목을 선택하세요</h2>
+            <p class="chart-caption" id="chartCaption">
+              표에서 종목을 클릭하면 최근 10거래일 주가와 일자별 등락률을 보여줍니다.
+            </p>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <svg id="historyChart" role="img" aria-label="최근 10거래일 주가와 등락률 차트"></svg>
+        </div>
+        <div class="history-list" id="historyList"></div>
+      </section>
+
+      <section class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>순위</th>
+              <th>종목명</th>
+              <th>코드</th>
+              <th>시장</th>
+              <th>종가</th>
+              <th>전일대비</th>
+              <th>등락률</th>
+              <th>시가</th>
+              <th>고가</th>
+              <th>저가</th>
+              <th>거래량</th>
+              <th>시가총액</th>
+            </tr>
+          </thead>
+          <tbody id="stockRows"></tbody>
+        </table>
+      </section>
+    </main>
+
+    <script>
+      const rows = document.querySelector("#stockRows");
+      const status = document.querySelector("#status");
+      const refreshButton = document.querySelector("#refreshButton");
+      const pageTitle = document.querySelector("#pageTitle");
+      const pageSubtitle = document.querySelector("#pageSubtitle");
+      const baseDate = document.querySelector("#baseDate");
+      const stockCount = document.querySelector("#stockCount");
+      const topStockLabel = document.querySelector("#topStockLabel");
+      const topStock = document.querySelector("#topStock");
+      const chartPanel = document.querySelector("#chartPanel");
+      const chartTitle = document.querySelector("#chartTitle");
+      const chartCaption = document.querySelector("#chartCaption");
+      const historyChart = document.querySelector("#historyChart");
+      const historyList = document.querySelector("#historyList");
+      const tabButtons = document.querySelectorAll(".tab-button");
+      let currentSort = "price";
+
+      const formatNumber = new Intl.NumberFormat("ko-KR");
+      const formatWon = new Intl.NumberFormat("ko-KR", {
+        style: "currency",
+        currency: "KRW",
+        maximumFractionDigits: 0,
+      });
+
+      function formatDate(value) {
+        if (!value || value.length !== 8) return "-";
+        return `${value.slice(0, 4)}.${value.slice(4, 6)}.${value.slice(6, 8)}`;
+      }
+
+      function formatChange(value) {
+        if (value > 0) return `+${formatNumber.format(value)}`;
+        return formatNumber.format(value);
+      }
+
+      function classForChange(value) {
+        if (value > 0) return "positive";
+        if (value < 0) return "negative";
+        return "";
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+
+      function formatRate(value) {
+        if (value > 0) return `+${value.toFixed(2)}%`;
+        return `${value.toFixed(2)}%`;
+      }
+
+      function drawHistoryChart(history) {
+        if (history.length === 0) {
+          historyChart.innerHTML = "";
+          return;
+        }
+
+        const width = 900;
+        const height = 300;
+        const padding = { top: 24, right: 28, bottom: 68, left: 82 };
+        const prices = history.map((item) => item.close);
+        const minPrice = Math.min(...prices);
+        const maxPrice = Math.max(...prices);
+        const range = Math.max(maxPrice - minPrice, 1);
+        const yMin = Math.max(0, minPrice - range * 0.12);
+        const yMax = maxPrice + range * 0.12;
+        const yRange = Math.max(yMax - yMin, 1);
+        const xStep = (width - padding.left - padding.right) / Math.max(history.length - 1, 1);
+
+        const xFor = (index) => padding.left + index * xStep;
+        const yFor = (price) =>
+          padding.top + ((yMax - price) / yRange) * (height - padding.top - padding.bottom);
+
+        const points = history.map((item, index) => `${xFor(index)},${yFor(item.close)}`).join(" ");
+        const tickValues = [yMax, yMin + yRange / 2, yMin];
+        const ticks = tickValues
+          .map((price) => {
+            const y = yFor(price);
+            return `
+              <line x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}" stroke="#edf0f6"></line>
+              <text x="${padding.left - 10}" y="${y + 4}" text-anchor="end" fill="#667085" font-size="12">
+                ${formatWon.format(price)}
+              </text>
+            `;
+          })
+          .join("");
+        const circles = history
+          .map((item, index) => {
+            const x = xFor(index);
+            const y = yFor(item.close);
+            const color = item.changeRate >= 0 ? "#d92d20" : "#1570ef";
+            return `
+              <circle cx="${x}" cy="${y}" r="5" fill="${color}"></circle>
+              <text x="${x}" y="${y - 12}" text-anchor="middle" fill="#1d2433" font-size="12" font-weight="700">
+                ${formatWon.format(item.close)}
+              </text>
+              <text x="${x}" y="${height - 34}" text-anchor="middle" fill="#667085" font-size="12">
+                ${formatDate(item.basDt).slice(5)}
+              </text>
+              <text x="${x}" y="${height - 16}" text-anchor="middle" fill="${color}" font-size="12" font-weight="700">
+                ${formatRate(item.changeRate)}
+              </text>
+            `;
+          })
+          .join("");
+
+        historyChart.setAttribute("viewBox", `0 0 ${width} ${height}`);
+        historyChart.innerHTML = `
+          ${ticks}
+          <text x="${padding.left}" y="16" fill="#667085" font-size="12">주가</text>
+          <polyline points="${points}" fill="none" stroke="#2447f9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline>
+          ${circles}
+        `;
+      }
+
+      function renderHistory(payload) {
+        const history = payload.history || [];
+        chartTitle.textContent = `${payload.name || payload.code} 주가와 등락률`;
+        chartCaption.textContent = `최근 ${history.length}거래일 기준 주가 흐름과 일자별 등락률입니다.`;
+        drawHistoryChart(history);
+
+        historyList.innerHTML = history
+          .map(
+            (item) => `
+              <div class="history-item">
+                <div class="history-date">${formatDate(item.basDt)}</div>
+                <div class="history-rate ${classForChange(item.changeRate)}">${formatRate(item.changeRate)}</div>
+                <div>종가 ${formatWon.format(item.close)}</div>
+              </div>
+            `
+          )
+          .join("");
+      }
+
+      function sortLabel() {
+        return currentSort === "marketCap" ? "시가총액" : "주식 가격";
+      }
+
+      function updateTabs() {
+        tabButtons.forEach((button) => {
+          const isActive = button.dataset.sort === currentSort;
+          button.classList.toggle("active", isActive);
+          button.setAttribute("aria-selected", String(isActive));
+        });
+
+        if (currentSort === "marketCap") {
+          pageTitle.textContent = "한국 주식 시가총액 Top 50";
+          pageSubtitle.textContent = "금융위원회 주식시세정보 OpenAPI 기준 시가총액이 큰 순서입니다.";
+          topStockLabel.textContent = "최대 시가총액 종목";
+          return;
+        }
+
+        pageTitle.textContent = "한국 주식 가격 Top 50";
+        pageSubtitle.textContent = "금융위원회 주식시세정보 OpenAPI 기준 종가가 높은 순서입니다.";
+        topStockLabel.textContent = "최고가 종목";
+      }
+
+      function resetChartPanel() {
+        chartPanel.classList.remove("visible");
+        chartTitle.textContent = "종목을 선택하세요";
+        chartCaption.textContent = "표에서 종목을 클릭하면 최근 10거래일 주가와 일자별 등락률을 보여줍니다.";
+        historyChart.innerHTML = "";
+        historyList.innerHTML = "";
+      }
+
+      async function loadHistory(code, selectedRow) {
+        rows.querySelectorAll("tr").forEach((row) => row.classList.remove("selected"));
+        selectedRow.classList.add("selected");
+        chartPanel.classList.add("visible");
+        chartTitle.textContent = "등락률 데이터를 불러오는 중입니다.";
+        chartCaption.textContent = "최근 거래일 데이터를 확인하고 있습니다.";
+        historyChart.innerHTML = "";
+        historyList.innerHTML = "";
+
+        try {
+          const response = await fetch(`/api/stock-history?code=${encodeURIComponent(code)}`);
+          const payload = await response.json();
+          if (!response.ok) {
+            throw new Error(payload.message || "등락률 데이터를 불러오지 못했습니다.");
+          }
+          renderHistory(payload);
+        } catch (error) {
+          chartTitle.textContent = "등락률 데이터를 불러오지 못했습니다.";
+          chartCaption.textContent = error.message;
+        }
+      }
+
+      function render(payload) {
+        const stocks = payload.stocks || [];
+        baseDate.textContent = formatDate(payload.basDt);
+        stockCount.textContent = `${stocks.length}개`;
+        topStock.textContent = stocks[0] ? stocks[0].name : "-";
+
+        rows.innerHTML = stocks
+          .map(
+            (stock, index) => `
+              <tr data-code="${escapeHtml(stock.code)}">
+                <td class="rank">${index + 1}</td>
+                <td class="name">${escapeHtml(stock.name)}</td>
+                <td>${escapeHtml(stock.code)}</td>
+                <td>${escapeHtml(stock.market)}</td>
+                <td>${formatWon.format(stock.close)}</td>
+                <td class="${classForChange(stock.change)}">${formatChange(stock.change)}</td>
+                <td class="${classForChange(stock.changeRate)}">${stock.changeRate.toFixed(2)}%</td>
+                <td>${formatWon.format(stock.open)}</td>
+                <td>${formatWon.format(stock.high)}</td>
+                <td>${formatWon.format(stock.low)}</td>
+                <td>${formatNumber.format(stock.volume)}</td>
+                <td>${formatWon.format(stock.marketCap)}</td>
+              </tr>
+            `
+          )
+          .join("");
+        resetChartPanel();
+      }
+
+      async function loadStocks() {
+        refreshButton.disabled = true;
+        status.className = "status";
+        status.textContent = `${sortLabel()} 기준 데이터를 불러오는 중입니다.`;
+        updateTabs();
+
+        try {
+          const response = await fetch(`/api/stocks?sort=${encodeURIComponent(currentSort)}`);
+          const payload = await response.json();
+          if (!response.ok) {
+            throw new Error(payload.message || "데이터를 불러오지 못했습니다.");
+          }
+
+          render(payload);
+          status.textContent = `최신 기준일 ${formatDate(payload.basDt)} 데이터를 ${sortLabel()} 기준으로 정렬했습니다.`;
+        } catch (error) {
+          status.className = "status error";
+          status.textContent = error.message;
+        } finally {
+          refreshButton.disabled = false;
+        }
+      }
+
+      refreshButton.addEventListener("click", loadStocks);
+      tabButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          if (button.dataset.sort === currentSort) return;
+          currentSort = button.dataset.sort;
+          loadStocks();
+        });
+      });
+      rows.addEventListener("click", (event) => {
+        const selectedRow = event.target.closest("tr");
+        if (!selectedRow) return;
+        loadHistory(selectedRow.dataset.code, selectedRow);
+      });
+      loadStocks();
+    </script>
+  </body>
+</html>
